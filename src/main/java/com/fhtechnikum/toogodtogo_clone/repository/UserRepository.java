@@ -9,4 +9,7 @@ import java.util.UUID;
 @Repository
 public interface UserRepository extends ListCrudRepository<UserEntity, UUID> {
     boolean existsByEmail(String email);
+
+    // used for the login, the email is the username
+    UserEntity findByEmail(String email);
 }
