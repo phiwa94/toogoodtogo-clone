@@ -23,8 +23,17 @@ public class UserEntity {
 
     private String lastName;
 
+    // the email is also the username for the login
     @Column(unique = true)
     private String email;
+
+    // only the bcrypt hash is stored, never the plain password
+    @Column(nullable = false)
+    private String password;
+
+    // ROLE_USER or ROLE_ADMIN, a plain string like in the course code
+    @Column(nullable = false)
+    private String role;
 
     // a user has many reservations, when the user is deleted their reservations are deleted too
     //mappedBy tells hibernate that the foreign key is on the @ManyToOne side
@@ -32,9 +41,11 @@ public class UserEntity {
     @OneToMany(mappedBy = "user", cascade = CascadeType.REMOVE)
     private List<ReservationEntity> reservations = new ArrayList<>();
 
-    public UserEntity(String firstName, String lastName, String email) {
+    public UserEntity(String firstName, String lastName, String email, String password, String role) {
         this.firstName = firstName;
         this.lastName = lastName;
         this.email = email;
+        this.password = password;
+        this.role = role;
     }
 }
