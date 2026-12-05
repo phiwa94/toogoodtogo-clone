@@ -92,6 +92,11 @@ public class UserService {
         userRepository.delete(user);
     }
 
+    // used by the login (CustomUserDetailService), null if no user has this email
+    public UserEntity findByEmail(String email) {
+        return userRepository.findByEmail(email);
+    }
+
     // also used by ReservationService
     // without it spring would return 500 (server error) instead of 404 (not found) for an unknown id
     public UserEntity getUserEntity(UUID id) {
