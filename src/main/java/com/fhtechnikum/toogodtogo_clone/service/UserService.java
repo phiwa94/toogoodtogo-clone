@@ -9,6 +9,7 @@ import com.fhtechnikum.toogodtogo_clone.entity.UserEntity;
 import com.fhtechnikum.toogodtogo_clone.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -22,7 +23,13 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class UserService {
 
+    // every new user gets this role, an admin is set directly in the database
+    private static final String DEFAULT_ROLE = "ROLE_USER";
+
     private final UserRepository userRepository;
+
+    // bean from SecurityConfiguration
+    private final PasswordEncoder passwordEncoder;
 
     public List<UserDto> findAll() {
         List<UserDto> result = new ArrayList<>();
@@ -41,7 +48,10 @@ public class UserService {
         if (userRepository.existsByEmail(dto.email())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already in use");
         }
-        UserEntity saved = userRepository.save(new UserEntity(dto.firstName(), dto.lastName(), dto.email()));
+        // hash the password before it is saved
+        String hashedPassword = passwordEncoder.encode(dto.password());
+        UserEntity user = new UserEntity(dto.firstName(), dto.lastName(), dto.email(), hashedPassword, DEFAULT_ROLE);
+        UserEntity saved = userRepository.save(user);
         return toDto(saved);
     }
 
@@ -58,6 +68,8 @@ public class UserService {
         user.setFirstName(dto.firstName());
         user.setLastName(dto.lastName());
         user.setEmail(dto.email());
+        // put replaces the whole user, so the password is set again (as hash), the role stays the same
+        user.setPassword(passwordEncoder.encode(dto.password()));
         UserEntity saved = userRepository.save(user);
         return toDto(saved);
     }
@@ -78,6 +90,11 @@ public class UserService {
 
         // cascade removes the user's reservations as well
         userRepository.delete(user);
+    }
+
+    // used by the login (CustomUserDetailService), null if no user has this email
+    public UserEntity findByEmail(String email) {
+        return userRepository.findByEmail(email);
     }
 
     // also used by ReservationService
