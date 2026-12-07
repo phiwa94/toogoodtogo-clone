@@ -1,5 +1,6 @@
 package com.fhtechnikum.toogodtogo_clone.security.jwt;
 
+import com.auth0.jwt.exceptions.JWTVerificationException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,11 +29,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
         // token from the header, check it, convert it to our user, save it in the security context
         // if there is no token nothing happens and the user stays anonymous
-        extractTokenFromRequest(request)
-                .map(jwtDecoder::decode)
-                .map(jwtToPrincipalConverter::convert)
-                .map(UserPrincipalAuthenticationToken::new)
-                .ifPresent(authentication -> SecurityContextHolder.getContext().setAuthentication(authentication));
+        try {
+            extractTokenFromRequest(request)
+                    .map(jwtDecoder::decode)
+                    .map(jwtToPrincipalConverter::convert)
+                    .map(UserPrincipalAuthenticationToken::new)
+                    .ifPresent(authentication -> SecurityContextHolder.getContext().setAuthentication(authentication));
+        } catch (JWTVerificationException e) {
+            // different than code in lesson, pr comment
+            // invalid or expired token: the user stays anonymous instead of getting a server error (500)
+            SecurityContextHolder.clearContext();
+        }
 
         // continue with the next filter
         filterChain.doFilter(request, response);

@@ -18,6 +18,13 @@ public class CustomUserDetailService implements UserDetailsService {
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         // the username is the email of the user
         UserEntity user = userService.findByEmail(username);
+
+        // different than code in lesson, pr comment
+        // without this check an unknown email leads to a NullPointerException
+        if (user == null) {
+            throw new UsernameNotFoundException("User not found");
+        }
+
         return new UserPrincipal(user.getId(), user.getEmail(), user.getPassword(), user.getRole());
     }
 }
