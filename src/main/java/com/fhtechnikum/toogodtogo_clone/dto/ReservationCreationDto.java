@@ -8,7 +8,6 @@ import java.util.UUID;
 
 // request body for post /reservations
 public record ReservationCreationDto(
-        @NotNull UUID userId,
         @NotNull UUID offerId,
         @Min(1) @Max(10) int quantity
 ) {

@@ -54,6 +54,23 @@ Every resource has the usual CRUD endpoints (GET all, GET by id, POST, PUT, DELE
 
 The full API can be seen in Swagger UI at `http://localhost:8080/swagger-ui/index.html` while the app is running.
 
+## Security
+
+Register with `POST /users`. Send a JSON body with `firstName`, `lastName`, `email` and `password`. New accounts receive `ROLE_USER`. To grant `ROLE_ADMIN`, set the role in the database, then log in again.
+
+Log in with `POST /auth/token` and a JSON body such as `{"username":"alex@example.org","password":"password123"}`. Use the registered email as the username. Copy the `token` from the response and send it on protected requests in the header `Authorization: Bearer <token>`.
+
+| Request | Who may use it |
+|---|---|
+| Register, log in, view stores and offers (including a store’s offers), view Swagger | Anyone |
+| `GET /users`, `GET /reservations` | Admin |
+| Create, update or delete stores and offers | Admin |
+| `GET`, `PUT`, `DELETE /users/{id}` and `GET /users/{id}/reservations` | That user or an admin |
+| `POST /reservations` | Any logged-in user, including an admin. Send `offerId` and `quantity`. The token supplies the owner. |
+| `GET`, `PUT`, `DELETE /reservations/{id}` | Reservation owner or an admin |
+
+A protected request without a valid token returns `401`. A logged-in user without permission receives `403`.
+
 ## Project structure
 
 The code follows the layered structure from the course:

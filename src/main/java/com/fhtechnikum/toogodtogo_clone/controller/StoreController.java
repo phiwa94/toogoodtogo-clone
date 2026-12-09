@@ -8,6 +8,7 @@ import com.fhtechnikum.toogodtogo_clone.service.StoreService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -40,17 +41,20 @@ public class StoreController {
         return offerService.findByStore(id);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public StoreDto create(@RequestBody @Valid StoreCreationDto dto) {
         return storeService.create(dto);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @PutMapping("/{id}")
     public StoreDto update(@PathVariable UUID id, @RequestBody @Valid StoreCreationDto dto) {
         return storeService.update(id, dto);
     }
 
+    @PreAuthorize("hasRole('ADMIN')")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID id) {
