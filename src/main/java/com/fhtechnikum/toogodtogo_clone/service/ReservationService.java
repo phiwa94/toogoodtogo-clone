@@ -9,6 +9,8 @@ import com.fhtechnikum.toogodtogo_clone.entity.ReservationStatus;
 import com.fhtechnikum.toogodtogo_clone.entity.UserEntity;
 import com.fhtechnikum.toogodtogo_clone.repository.OfferRepository;
 import com.fhtechnikum.toogodtogo_clone.repository.ReservationRepository;
+import com.fhtechnikum.toogodtogo_clone.security.ResourcePermissions;
+import com.fhtechnikum.toogodtogo_clone.security.UserPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -48,13 +50,13 @@ public class ReservationService {
         return result;
     }
 
-    public ReservationDto findById(UUID id) {
-        ReservationEntity reservation = getReservationEntity(id);
+    public ReservationDto findById(UUID id, UserPrincipal principal) {
+        ReservationEntity reservation = getReservationEntity(id, principal);
         return toDto(reservation);
     }
 
-    public ReservationDto create(ReservationCreationDto dto) {
-        UserEntity user = userService.getUserEntity(dto.userId());
+    public ReservationDto create(ReservationCreationDto dto, UUID userId) {
+        UserEntity user = userService.getUserEntity(userId);
         OfferEntity offer = offerService.getOfferEntity(dto.offerId());
 
         //you can not reserve more bags than are available
@@ -70,8 +72,8 @@ public class ReservationService {
         return toDto(saved);
     }
 
-    public ReservationDto updateStatus(UUID id, ReservationUpdateDto dto) {
-        ReservationEntity reservation = getReservationEntity(id);
+    public ReservationDto updateStatus(UUID id, ReservationUpdateDto dto, UserPrincipal principal) {
+        ReservationEntity reservation = getReservationEntity(id, principal);
 
         // only open reservations can be changed
         if (reservation.getStatus() != ReservationStatus.RESERVED) {
@@ -85,8 +87,8 @@ public class ReservationService {
         return toDto(saved);
     }
 
-    public void delete(UUID id) {
-        ReservationEntity reservation = getReservationEntity(id);
+    public void delete(UUID id, UserPrincipal principal) {
+        ReservationEntity reservation = getReservationEntity(id, principal);
         if (reservation.getStatus() == ReservationStatus.RESERVED) {
             returnBagsToOffer(reservation);
         }
@@ -101,12 +103,14 @@ public class ReservationService {
 
     //ResponseStatusException
     // without it spring would return 500 (server error) instead of 404 (not found) for an unknown id
-    private ReservationEntity getReservationEntity(UUID id) {
+    private ReservationEntity getReservationEntity(UUID id, UserPrincipal principal) {
         Optional<ReservationEntity> reservation = reservationRepository.findById(id);
         if (reservation.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Reservation not found");
         }
-        return reservation.get();
+        ReservationEntity entity = reservation.get();
+        ResourcePermissions.requireOwnerOrAdmin(principal, entity.getUser().getId());
+        return entity;
     }
 
     private ReservationDto toDto(ReservationEntity entity) {
