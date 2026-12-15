@@ -2,6 +2,9 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { isAuthenticated } from '@/services/auth'
+import { createReservation } from '@/services/api'
+import ErrorModal from './ErrorModal.vue'
 
 const props = defineProps({
   offer: {
@@ -18,24 +21,89 @@ const props = defineProps({
   },
 })
 
+const emit = defineEmits(['reserved'])
+
 const router = useRouter()
 const showReservation = ref(false)
+const showSuccess = ref(false)
+const reserving = ref(false)
+const quantity = ref(1)
+const errorMessage = ref('')
 
 function handleReserve() {
   if (props.offer.quantityAvailable <= 0) return
 
-  if (!sessionStorage.getItem('token')) {
+  if (!isAuthenticated.value) {
     router.push('/login')
     return
   }
 
+  quantity.value = 1
   showReservation.value = true
+}
+
+function closeReservation() {
+  if (!reserving.value) {
+    showReservation.value = false
+  }
+}
+
+async function confirmReservation() {
+  if (reserving.value) return
+
+  if (!isAuthenticated.value) {
+    router.push('/login')
+    return
+  }
+
+  if (
+    !Number.isInteger(quantity.value) ||
+    quantity.value < 1 ||
+    quantity.value > props.offer.quantityAvailable
+  ) {
+    errorMessage.value = 'Please select a valid quantity.'
+    return
+  }
+
+  reserving.value = true
+
+  try {
+    await createReservation(
+      props.offer.id,
+      quantity.value
+    )
+
+    showReservation.value = false
+    showSuccess.value = true
+  } catch (error) {
+    errorMessage.value = error.message
+  } finally {
+    reserving.value = false
+  }
+}
+
+function finishReservation() {
+  showSuccess.value = false
+  emit('reserved')
+}
+
+function openReservations() {
+  showSuccess.value = false
+  emit('reserved')
+  router.push('/reservations')
 }
 
 function formatTime(date) {
   return new Date(date).toLocaleTimeString('en-GB', {
     hour: '2-digit',
     minute: '2-digit',
+  })
+}
+
+function formatDate(date) {
+  return new Date(date).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
   })
 }
 
@@ -70,7 +138,8 @@ function formatPrice(price) {
         <p>📍 {{ store.street }}, {{ store.city }}</p>
 
         <p>
-          🕒 Pick up {{ formatTime(offer.pickupStart) }}
+          🕒 {{ formatDate(offer.pickupStart) }},
+          {{ formatTime(offer.pickupStart) }}
           – {{ formatTime(offer.pickupEnd) }}
         </p>
       </div>
@@ -101,7 +170,7 @@ function formatPrice(price) {
       <div
         v-if="showReservation"
         class="reservation-overlay"
-        @click.self="showReservation = false"
+        @click.self="closeReservation"
       >
         <div
           class="reservation-modal"
@@ -112,7 +181,8 @@ function formatPrice(price) {
           <button
             class="close-button"
             aria-label="Close"
-            @click="showReservation = false"
+            :disabled="reserving"
+            @click="closeReservation"
           >
             ×
           </button>
@@ -139,31 +209,103 @@ function formatPrice(price) {
 
             <p>
               <strong>Pickup:</strong>
+              {{ formatDate(offer.pickupStart) }},
               {{ formatTime(offer.pickupStart) }}
               – {{ formatTime(offer.pickupEnd) }}
             </p>
 
-            <p><strong>Quantity:</strong> 1 bag</p>
+            <div class="quantity-row">
+              <strong>Quantity:</strong>
 
-            <p>
+              <div class="quantity-control">
+                <button
+                  :disabled="quantity <= 1 || reserving"
+                  @click="quantity--"
+                >
+                  −
+                </button>
+
+                <span>{{ quantity }}</span>
+
+                <button
+                  :disabled="
+                    quantity >= offer.quantityAvailable ||
+                    reserving
+                  "
+                  @click="quantity++"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+
+            <p class="total">
               <strong>Total:</strong>
-              €{{ formatPrice(offer.price) }}
+              €{{ formatPrice(offer.price * quantity) }}
             </p>
           </div>
 
-          <p class="demo-notice">
-            Reservation preview only. Booking is not yet available.
+          <button
+            class="reserve-button"
+            :disabled="reserving"
+            @click="confirmReservation"
+          >
+            {{ reserving
+              ? 'Reserving...'
+              : 'Confirm reservation' }}
+          </button>
+
+          <button
+            class="secondary-button"
+            :disabled="reserving"
+            @click="closeReservation"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+
+      <div
+        v-if="showSuccess"
+        class="reservation-overlay"
+      >
+        <div
+          class="reservation-modal success-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Reservation confirmed"
+        >
+          <div class="success-icon">✓</div>
+
+          <h2>Reservation confirmed!</h2>
+
+          <p>
+            Your Surprise Bag has been reserved.
+            You can find your pickup details in
+            My Reservations.
           </p>
 
           <button
             class="reserve-button"
-            @click="showReservation = false"
+            @click="openReservations"
           >
-            Back to offers
+            My Reservations
+          </button>
+
+          <button
+            class="secondary-button"
+            @click="finishReservation"
+          >
+            Continue browsing
           </button>
         </div>
       </div>
     </Teleport>
+
+    <ErrorModal
+      :message="errorMessage"
+      @close="errorMessage = ''"
+    />
   </article>
 </template>
 
@@ -300,9 +442,10 @@ h2 {
 
 .reservation-modal {
   position: relative;
+  box-sizing: border-box;
   width: 100%;
   max-width: 460px;
-  max-height: 90vh;
+  max-height: 85vh;
   overflow-y: auto;
   background: white;
   border-radius: 20px;
@@ -358,8 +501,72 @@ h2 {
   margin-bottom: 8px;
 }
 
-.demo-notice {
+.quantity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: #005c5d;
+  margin: 15px 0;
+  font-size: 14px;
+}
+
+.quantity-control {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.quantity-control button {
+  width: 32px;
+  height: 32px;
+  border: 1px solid #005c5d;
+  background: white;
+  color: #005c5d;
+  border-radius: 50%;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.quantity-control button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.total {
+  border-top: 1px solid #d5e0dc;
+  padding-top: 12px;
+  font-weight: 700;
+}
+
+.secondary-button {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin-top: 10px;
+  border: none;
+  background: transparent;
+  color: #005c5d;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.success-modal {
   text-align: center;
-  margin-bottom: 18px;
+}
+
+.success-icon {
+  width: 70px;
+  height: 70px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 20px;
+  border-radius: 50%;
+  background: #e2f1eb;
+  color: #005c5d;
+  font-size: 36px;
+}
+
+.success-modal p {
+  margin-bottom: 24px;
 }
 </style>

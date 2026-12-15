@@ -1,13 +1,14 @@
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import OfferCard from '../components/OfferCard.vue'
+import { getOffers, getStores } from '../services/api'
+import ErrorModal from '../components/ErrorModal.vue'
 
-import {
-  offers,
-  stores,
-  offerPresentation,
-} from '../data/offers.js'
+const offers = ref([])
+const stores = ref([])
+const loading = ref(true)
+const errorMessage = ref('')
 
 const searchQuery = ref('')
 const selectedCategory = ref('All offers')
@@ -19,16 +20,81 @@ const categories = [
   'Groceries',
 ]
 
+async function loadOffers() {
+  loading.value = true
+
+  try {
+    const [offerData, storeData] = await Promise.all([
+      getOffers(),
+      getStores(),
+    ])
+
+    offers.value = offerData
+    stores.value = storeData
+  } catch (error) {
+    errorMessage.value = error.message
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadOffers)
+
 function getStore(storeId) {
-  return stores.find((store) => store.id === storeId)
+  return stores.value.find(
+    (store) => store.id === storeId
+  ) || {
+    name: 'Unknown store',
+    city: '',
+    street: '',
+    postalCode: '',
+    description: '',
+  }
+}
+
+function getPresentation(offer) {
+  const store = getStore(offer.storeId)
+
+  const text = [
+    offer.title,
+    offer.description,
+    store.name,
+    store.description,
+  ].join(' ').toLowerCase()
+
+  if (/bakery|bread|pastr|croissant/.test(text)) {
+    return {
+      category: 'Bakery',
+      image: '/bakery.jpg',
+    }
+  }
+
+  if (/grocer|market|fruit|vegetable/.test(text)) {
+    return {
+      category: 'Groceries',
+      image: '/groceries.jpg',
+    }
+  }
+
+  if (/restaurant|meal|kitchen|dish/.test(text)) {
+    return {
+      category: 'Restaurants',
+      image: '/restaurant.jpg',
+    }
+  }
+
+  return {
+    category: 'Other',
+    image: '/hero-food.jpg',
+  }
 }
 
 const filteredOffers = computed(() => {
   const query = searchQuery.value.toLowerCase().trim()
 
-  return offers.filter((offer) => {
+  return offers.value.filter((offer) => {
     const store = getStore(offer.storeId)
-    const presentation = offerPresentation[offer.id]
+    const presentation = getPresentation(offer)
 
     const matchesSearch = [
       offer.title,
@@ -37,7 +103,7 @@ const filteredOffers = computed(() => {
       store.city,
       store.street,
     ].some((value) =>
-      value.toLowerCase().includes(query)
+      String(value ?? '').toLowerCase().includes(query)
     )
 
     const matchesCategory =
@@ -91,13 +157,18 @@ const filteredOffers = computed(() => {
     <div class="results-header">
       <h2>Available Surprise Bags</h2>
 
-      <span>
+      <span v-if="!loading">
         {{ filteredOffers.length }} offers found
       </span>
     </div>
 
+    <div v-if="loading" class="empty-state">
+      <h2>Loading offers...</h2>
+      <p>Finding delicious food near you.</p>
+    </div>
+
     <div
-      v-if="filteredOffers.length > 0"
+      v-else-if="filteredOffers.length > 0"
       class="offers-grid"
     >
       <OfferCard
@@ -105,7 +176,8 @@ const filteredOffers = computed(() => {
         :key="offer.id"
         :offer="offer"
         :store="getStore(offer.storeId)"
-        :presentation="offerPresentation[offer.id]"
+        :presentation="getPresentation(offer)"
+        @reserved="loadOffers"
       />
     </div>
 
@@ -126,6 +198,11 @@ const filteredOffers = computed(() => {
       </button>
     </div>
   </section>
+
+  <ErrorModal
+    :message="errorMessage"
+    @close="errorMessage = ''"
+  />
 </template>
 
 <style scoped>

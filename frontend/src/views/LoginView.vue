@@ -3,6 +3,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { login } from '@/services/api'
+import { setToken } from '@/services/auth'
 import ErrorModal from '@/components/ErrorModal.vue'
 
 const router = useRouter()
@@ -35,7 +36,7 @@ async function handleLogin() {
       throw new Error('No authentication token received.')
     }
 
-    sessionStorage.setItem('token', response.token)
+    setToken(response.token)
 
     router.push('/offers')
   } catch (error) {
