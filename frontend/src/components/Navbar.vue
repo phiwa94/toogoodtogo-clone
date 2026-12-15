@@ -1,17 +1,19 @@
 
 <script setup>
-import { computed } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+defineOptions({
+  name: 'AppNavbar',
+})
+import { useRouter } from 'vue-router'
+import {
+  isAuthenticated,
+  isAdmin,
+  logout,
+} from '@/services/auth'
 
-const route = useRoute()
 const router = useRouter()
 
-const isLoggedIn = computed(() => {
-  return !!route.path && !!sessionStorage.getItem('token')
-})
-
-function logout() {
-  sessionStorage.removeItem('token')
+function handleLogout() {
+  logout()
   router.push('/login')
 }
 </script>
@@ -23,6 +25,14 @@ function logout() {
         <RouterLink to="/">Home</RouterLink>
         <RouterLink to="/offers">Food nearby</RouterLink>
         <RouterLink to="/help">Help</RouterLink>
+
+        <RouterLink v-if="isAuthenticated" to="/reservations">
+          My Reservations
+        </RouterLink>
+
+        <RouterLink v-if="isAdmin" to="/scanner">
+          QR Scanner
+        </RouterLink>
       </nav>
 
       <RouterLink to="/" class="logo">
@@ -51,7 +61,7 @@ function logout() {
       <div class="nav-actions">
         <RouterLink to="/imprint">Imprint</RouterLink>
 
-        <template v-if="!isLoggedIn">
+        <template v-if="!isAuthenticated">
           <RouterLink to="/login">Log in</RouterLink>
 
           <RouterLink to="/register" class="register-btn">
@@ -59,14 +69,19 @@ function logout() {
           </RouterLink>
         </template>
 
-        <button
-          v-else
-          type="button"
-          class="register-btn logout-btn"
-          @click="logout"
-        >
-          Log out
-        </button>
+        <template v-else>
+          <RouterLink to="/profile">
+            My Profile
+          </RouterLink>
+
+          <button
+            type="button"
+            class="register-btn logout-btn"
+            @click="handleLogout"
+          >
+            Log out
+          </button>
+        </template>
       </div>
     </div>
   </header>
@@ -94,7 +109,8 @@ function logout() {
 .nav-actions {
   display: flex;
   align-items: center;
-  gap: 28px;
+  flex-wrap: wrap;
+  gap: 24px;
 }
 
 .nav-actions {
@@ -107,6 +123,7 @@ function logout() {
   font-weight: 500;
   color: white;
   text-decoration: none;
+  white-space: nowrap;
 }
 
 .nav-links a:hover,
@@ -125,6 +142,7 @@ function logout() {
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 1px;
+  white-space: nowrap;
 }
 
 .nav-actions .register-btn {
@@ -144,9 +162,10 @@ function logout() {
   cursor: pointer;
   font-size: 15px;
   font-family: inherit;
+  white-space: nowrap;
 }
 
-@media (max-width: 850px) {
+@media (max-width: 1050px) {
   .nav-container {
     display: flex;
     flex-wrap: wrap;
